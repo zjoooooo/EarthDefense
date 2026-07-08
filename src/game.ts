@@ -598,14 +598,14 @@ export class Game {
     if (t.def.key === 'satellite') {
       const si = this.satellites.findIndex((s) => s.towerCell === cellId);
       if (si >= 0) {
-        this.root.remove(this.satellites[si].group);
-        this.root.remove(this.satellites[si].line);
+        this.discard(this.satellites[si].group);
+        this.discard(this.satellites[si].line);
         this.satellites.splice(si, 1);
       }
     }
     this.energy += Math.round(t.invested * SELL_REFUND);
-    if (t.beam) this.root.remove(t.beam);
-    this.root.remove(t.group);
+    if (t.beam) this.discard(t.beam);
+    this.discard(t.group);
     this.occupied.delete(cellId);
     this.towers.splice(idx, 1);
     this.spawnRing(this.grid.cells[cellId].center.clone().multiplyScalar(1.01), COL_CYAN, 0.04);
@@ -1245,7 +1245,7 @@ export class Game {
           o.alive = false;
           this.hitCity(o.landCell, WING_IMPACT_DAMAGE, false);
           this.spawnFlash(o.group.position.clone(), COL_ROSE, 0.012, 0.2);
-          this.root.remove(o.group);
+          this.discard(o.group);
         }
       } else if (o.kind === 'diver') {
         if (o.phase === 'orbit') {
@@ -1270,8 +1270,8 @@ export class Game {
             this.hitCity(o.landCell, DIVER_IMPACT_DAMAGE, true);
             this.spawnFlash(o.group.position.clone(), COL_ROSE, 0.03, 0.35);
             this.spawnRing(o.group.position.clone(), COL_ROSE, 0.08);
-            this.root.remove(o.group);
-            if (o.trail) this.root.remove(o.trail);
+            this.discard(o.group);
+            if (o.trail) this.discard(o.trail);
           }
         }
       } else if (o.kind === 'gunship') {
@@ -1359,9 +1359,9 @@ export class Game {
     } else {
       this.spawnRing(o.pos.clone(), COL_ROSE, 0.06);
     }
-    this.root.remove(o.group);
-    if (o.trail) this.root.remove(o.trail);
-    if (o.marker) this.root.remove(o.marker);
+    this.discard(o.group);
+    if (o.trail) this.discard(o.trail);
+    if (o.marker) this.discard(o.marker);
   }
 
   damageOrbital(o: Orbital, dmg: number) {
@@ -1379,7 +1379,7 @@ export class Game {
       this.energy += WING_REWARD;
       sfx.play('explosion', 130);
       this.spawnRing(o.pos.clone(), COL_CYAN, 0.03);
-      this.root.remove(o.group);
+      this.discard(o.group);
     } else {
       o.alive = false;
       this.stats.intercepted++;
@@ -1390,8 +1390,8 @@ export class Game {
       };
       this.energy += rewards[o.kind];
       this.spawnRing(o.pos.clone(), COL_CYAN, o.kind === 'boss' ? 0.14 : 0.08);
-      this.root.remove(o.group);
-      if (o.trail) this.root.remove(o.trail);
+      this.discard(o.group);
+      if (o.trail) this.discard(o.trail);
       if (o.kind === 'boss') this.banner('母舰击毁', 'MOTHERSHIP DESTROYED', true, 3000);
     }
   }
@@ -1470,7 +1470,7 @@ export class Game {
 
   private killUnit(u: Unit, reward: boolean) {
     u.alive = false;
-    this.root.remove(u.mesh);
+    this.discard(u.mesh);
     this.spawnRing(u.pos.clone(), reward ? COL_CYAN : COL_ROSE, 0.045);
     if (reward) {
       this.energy += u.def.reward;
@@ -1700,7 +1700,7 @@ export class Game {
   private clearLock(tw: Tower) {
     tw.lockTarget = null;
     tw.lockT = 0;
-    if (tw.beam) { this.root.remove(tw.beam); tw.beam.geometry.dispose(); tw.beam = null; }
+    if (tw.beam) { this.discard(tw.beam); tw.beam = null; }
   }
 
   private fireLine(from: THREE.Vector3, to: THREE.Vector3, ttl: number, color?: THREE.Color) {
@@ -1808,8 +1808,8 @@ export class Game {
           if (!o.alive || o.phase === 'done' || !o.group.visible) continue;
           if (o.pos.distanceTo(p.to) < p.aoe) this.damageOrbital(o, p.dmg);
         }
-        this.root.remove(p.mesh);
-        this.root.remove(p.trail);
+        this.discard(p.mesh);
+        this.discard(p.trail);
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.t < 1);
@@ -1827,6 +1827,17 @@ export class Game {
     ring.renderOrder = 9;
     this.root.add(ring);
     this.fx.push({ obj: ring, ttl: 0.5, max: 0.5, kind: 'ring' });
+  }
+
+  /** 从场景移除并释放 GPU 资源：一次性对象（特效/单位/敌舰）用完即弃，防无尽模式显存泄漏 */
+  private discard(obj: THREE.Object3D) {
+    obj.removeFromParent();
+    obj.traverse((o) => {
+      (o as THREE.Mesh).geometry?.dispose();
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (Array.isArray(m)) m.forEach((x) => x.dispose());
+      else m?.dispose();
+    });
   }
 
   private updateFx(dt: number) {
@@ -1853,7 +1864,7 @@ export class Game {
           mat.opacity = k * 0.9;
           break;
       }
-      if (f.ttl <= 0) this.root.remove(f.obj);
+      if (f.ttl <= 0) this.discard(f.obj);
     }
     this.fx = this.fx.filter((f) => f.ttl > 0);
   }

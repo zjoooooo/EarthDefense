@@ -1,6 +1,6 @@
 # 寰宇防线 / Earth Defense
 
-[Live Demo](https://taowenlin.github.io/EarthDefense/) · [中文](#中文) · [English](#english)
+[Live Demo](https://zjoooooo.github.io/EarthDefense/) · [中文](#中文) · [English](#english)
 
 ## 中文
 
